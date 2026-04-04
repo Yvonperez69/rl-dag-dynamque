@@ -5,7 +5,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from dataset import all_tasks
+from dataset import TaskSpec, train_task_specs
 import random
 
 from agent_env import AgentEnv
@@ -227,11 +227,11 @@ def run_training(env: AgentEnv, agent: AgentPPO, episodes: int, rollout_length: 
     rewards_history: List[float] = []
     for episode_idx in range(episodes):
 
-        task = random.choice(all_tasks)
-        obs = env.reset(task)
+        task_spec: TaskSpec = random.choice(train_task_specs)
+        obs = env.reset(task_spec)
         state = obs
         episode_reward = 0.0
-        print(f"[episode {episode_idx + 1}/{episodes}] start task={task!r}")
+        print(f"[episode {episode_idx + 1}/{episodes}] start task_id={task_spec.id!r}")
 
         for step_idx in range(rollout_length):
             action_idx, value, log_prob = agent.select_action(state, training=True)

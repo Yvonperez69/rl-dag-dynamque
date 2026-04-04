@@ -2,7 +2,7 @@ import requests
 from typing import Dict, Any, List
 import os  
 from requests.exceptions import ReadTimeout, RequestException
-
+ 
 class LLMManager:
     """
     LLM manager minimal pour Ollama.
@@ -39,20 +39,36 @@ class LLMManager:
         except RequestException as e:
             print(f"⚠️ LLM error: {e}")
             return "SCORE: 0"
-    
-    def call_judge(self, context):
 
+    def _format_context(self, context: Dict[str, Any]) -> str:
         hist = context.get("hist", [])
         task = context.get("task", "")
+        workspace_dir = context.get("workspace_dir", "")
         workspace_files = context.get("workspace_files", [])
+        workspace_snapshot = context.get("workspace_snapshot", {})
+        task_id = context.get("task_id", "")
+        task_family = context.get("task_family", "")
+        task_mode = context.get("task_mode", "")
+        public_tests = context.get("public_tests", [])
 
+        return f"""
+        - task id: {task_id}
+        - task family: {task_family}
+        - task mode: {task_mode}
+        - history: {hist}
+        - global task description: {task}
+        - workspace dir: {workspace_dir}
+        - workspace files: {workspace_files}
+        - public tests (visible): {public_tests}
+        - workspace snapshot: {workspace_snapshot}
+        """
+    
+    def call_judge(self, context):
         prompt = f"""
         Evaluate the final solution.
 
-        AVAILABLE CONTEXT in {context}:
-        - history : {hist}
-        - global task description : {task}
-        - workspace files (paths only): {workspace_files}
+        AVAILABLE CONTEXT:
+        {self._format_context(context)}
 
         Criteria:
         1. Correctness (0-4)
@@ -69,10 +85,6 @@ class LLMManager:
         return self.generate_text(prompt)
 
     def call_tester(self, context):
-        hist = context.get("hist", [])
-        task = context.get("task", "")
-        workspace_files = context.get("workspace_files", [])
-
         prompt = f"""
         You are an agent who generates tests.
 
@@ -80,10 +92,8 @@ class LLMManager:
         - Understand the provided solution, which is all the code in the workspace files except "test_solution.py".
         - create a script "test_solution.py" that tests the solution against edge cases.
 
-        AVAILABLE CONTEXT in {context}:
-        - history : {hist}
-        - global task description : {task}
-        - workspace files (paths only): {workspace_files}
+        AVAILABLE CONTEXT:
+        {self._format_context(context)}
 
         Do NOT explain.
         Return only raw Python code.
@@ -93,17 +103,12 @@ class LLMManager:
         return self.generate_text(prompt)
 
     def call_analyst(self, context):
-
-        hist = context.get("hist", [])
-        task = context.get("task", "")
-        workspace_files = context.get("workspace_files", [])
-
         prompt = f"""
     SYSTEM:
     You are a coding agent collaborating and You are a senior software architect and static code analyst. Follow instructions exactly.
 
     GLOBAL TASK:
-    {task}
+    {context.get("task", "")}
     
 
     Your missions are strictly:
@@ -127,20 +132,13 @@ class LLMManager:
 
 
 
-    AVAILABLE CONTEXT in {context}:
-    - history : {hist}
-    - global task description : {task}
-    - workspace files (paths only): {workspace_files}
+    AVAILABLE CONTEXT:
+    {self._format_context(context)}
 
     """
         return self.generate_text(prompt)
 
     def call_developer(self, context):
-
-        hist = context.get("hist", [])
-        task = context.get("task", "")
-        workspace_files = context.get("workspace_files", [])
-
         prompt = f"""
         You are an expert Python developer.
 
@@ -155,10 +153,8 @@ class LLMManager:
         - Handle edge cases.
         - Follow the provided plan if available.
 
-        AVAILABLE CONTEXT in {context}:
-        - history : {hist}
-        - global task description : {task}
-        - workspace files (paths only): {workspace_files}
+        AVAILABLE CONTEXT:
+        {self._format_context(context)}
         Return ONLY valid Python code.
 
         """
@@ -166,11 +162,6 @@ class LLMManager:
         return self.generate_text(prompt)
 
     def call_reviewer(self, context):
-
-        hist = context.get("hist", [])
-        task = context.get("task", "")
-        workspace_files = context.get("workspace_files", [])
-
         prompt = f"""
         You are a strict senior code reviewer.
 
@@ -184,10 +175,8 @@ class LLMManager:
         If the code is correct, return the improved full version.
         If there are issues, return a corrected full version.
 
-        AVAILABLE CONTEXT in {context}:
-        - history : {hist}
-        - global task description : {task}
-        - workspace files (paths only): {workspace_files}
+        AVAILABLE CONTEXT:
+        {self._format_context(context)}
 
         Do NOT explain.
         Return only raw Python code.
